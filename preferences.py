@@ -15,7 +15,7 @@ class LocalStore:
         self.path = Path(data) / "preferences.v2.json"
         self.lock = threading.RLock()
         self.file_lock = FileLock(str(self.path) + ".lock", timeout=10)
-        self.preferences = {"theme": "light", "lang_in": "en", "lang_out": "zh", "output": "both", "engine": "bing", "page_mode": "all", "output_dir": str(Path(data) / "output"), "engine_settings": {}}
+        self.preferences = {"theme": "light", "palette": "mono", "reader_font_size": 18, "lang_in": "en", "lang_out": "zh", "output": "both", "engine": "bing", "page_mode": "all", "output_dir": str(Path(data) / "output"), "engine_settings": {}}
         self.history = []
         try:
             content = json.loads(self.path.read_text(encoding="utf-8"))
@@ -43,14 +43,19 @@ class LocalStore:
         if not isinstance(patch, dict):
             raise ValueError("设置格式无效。")
         with self.lock:
-            for name, choices in {"theme": ("light", "dark"), "output": ("both", "mono", "dual"), "page_mode": ("all", "first5", "custom")}.items():
+            for name, choices in {"theme": ("light", "dark"), "palette": ("mono", "graphite"), "output": ("both", "mono", "dual"), "page_mode": ("all", "first5", "custom")}.items():
                 if patch.get(name) in choices:
                     self.preferences[name] = patch[name]
-            for name in ("lang_in", "lang_out"):
+            size = patch.get("reader_font_size")
+            if type(size) is int and size in range(14, 29, 2):
+                self.preferences["reader_font_size"] = size
+            for name in ("lang_in", "lang_out", "reader_lang_in", "reader_lang_out"):
                 if patch.get(name) in ("en", "zh", "zh-tw", "ja", "de", "fr", "es", "ko", "ru", "it", "pt"):
                     self.preferences[name] = patch[name]
             if patch.get("engine"):
                 self.preferences["engine"] = engine_id(patch["engine"])
+            if patch.get("reader_engine"):
+                self.preferences["reader_engine"] = engine_id(patch["reader_engine"])
             if isinstance(patch.get("output_dir"), str) and Path(patch["output_dir"]).is_absolute():
                 self.preferences["output_dir"] = patch["output_dir"]
             profiles = patch.get("engine_settings", {})

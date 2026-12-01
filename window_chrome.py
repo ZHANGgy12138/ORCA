@@ -5,15 +5,29 @@ Windows retains resize, minimize/maximize, taskbar and close behavior.
 """
 import ctypes
 from ctypes import wintypes
+import json
 import logging
+from pathlib import Path
 import sys
+import uuid
 
 EDGES = {"left": 10, "right": 11, "top": 12, "top-left": 13,
          "top-right": 14, "bottom": 15, "bottom-left": 16, "bottom-right": 17}
 
-MAIN_MINIMUM = (980, 720)
+MAIN_SIZE = (1180, 780)
+MAIN_MINIMUM = (800, 540)
 FLOAT_MINIMUM = (360, 220)
 FLOAT_SIZE = (400, 248)
+
+
+def enable_monitor_dpi():
+    """Opt the GUI process into per-monitor scaling before WinForms creates HWNDs."""
+    if sys.platform == 'win32':
+        setter = getattr(ctypes.windll.user32, 'SetProcessDpiAwarenessContext', None)
+        if setter:
+            setter.argtypes = [ctypes.c_void_p]
+            setter.restype = wintypes.BOOL
+            setter(ctypes.c_void_p(-4))  # PER_MONITOR_AWARE_V2; hosts may have set awareness already.
 
 
 def clamp_bounds(bounds, work_area, minimum=(1, 1)):
@@ -28,6 +42,31 @@ def clamp_bounds(bounds, work_area, minimum=(1, 1)):
 
 def scaled_size(size, from_dpi, to_dpi):
     return tuple(max(1, round(value * to_dpi / max(1, from_dpi))) for value in size)
+
+
+def initial_bounds(work, dpi):
+    left, top, right, bottom = work
+    margin = round(16 * dpi / 96)
+    width, height = scaled_size(MAIN_SIZE, 96, dpi)
+    width = min(width, right - left - 2 * margin)
+    height = min(height, bottom - top - 2 * margin)
+    minimum = scaled_size(MAIN_MINIMUM, 96, dpi)
+    width = min(right - left, max(width, minimum[0]))
+    height = min(bottom - top, max(height, minimum[1]))
+    return (left + (right - left - width) // 2, top + (bottom - top - height) // 2, width, height)
+
+
+def read_placement(path):
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        bounds, dpi, maximized = saved['bounds'], saved['dpi'], saved['maximized']
+        if (isinstance(bounds, list) and len(bounds) == 4 and
+                all(type(v) is int and abs(v) < 1000000 for v in bounds) and min(bounds[2:]) > 0 and
+                type(dpi) is int and 48 <= dpi <= 960 and type(maximized) is bool):
+            return saved
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
 
 
 class POINT(ctypes.Structure):
@@ -49,9 +88,15 @@ class MINMAXINFO(ctypes.Structure):
                 ("ptMaxPosition", POINT), ("ptMinTrackSize", POINT), ("ptMaxTrackSize", POINT)]
 
 
+class WINDOWPLACEMENT(ctypes.Structure):
+    _fields_ = [("length", wintypes.UINT), ("flags", wintypes.UINT), ("showCmd", wintypes.UINT),
+                ("ptMinPosition", POINT), ("ptMaxPosition", POINT), ("rcNormalPosition", RECT)]
+
+
 class WindowChrome:
-    def __init__(self, window, theme="light"):
+    def __init__(self, window, theme="light", placement_path=None):
         self.window, self.theme = window, theme
+        self.placement_path = Path(placement_path) if placement_path else None
         self.hwnd = None
         self.callback = None
         self.installed = False
@@ -86,6 +131,7 @@ class WindowChrome:
         self.user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
         self.user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
         self.user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
+        self.user32.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(WINDOWPLACEMENT)]
         self.user32.IsZoomed.argtypes = self.user32.IsIconic.argtypes = [wintypes.HWND]
         self.user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
         self.user32.MonitorFromWindow.restype = wintypes.HMONITOR
@@ -105,11 +151,77 @@ class WindowChrome:
         self.installed = True
         self._set_theme_ui()
         self.user32.SetWindowPos(self.hwnd, None, 0, 0, 0, 0, 0x0020 | 0x0010 | 0x0001 | 0x0002 | 0x0004)
+        self._restore_startup_bounds()
+
+    def _restore_startup_bounds(self):
+        from System.Windows.Forms import FormStartPosition, FormWindowState
+        form = self.window.native
+        form.StartPosition = FormStartPosition.Manual
+        saved = read_placement(self.placement_path) if self.placement_path else None
+        if not saved:
+            work = self._work_area()
+            self._set_minimum(work)
+            self._set_bounds(initial_bounds(work, self._dpi()))
+            return
+        self._restore_normal_bounds(saved)
+        if saved['maximized']:
+            form.WindowState = FormWindowState.Maximized
+
+    def _restore_normal_bounds(self, saved):
+        from System.Drawing import Size
+        self.window.native.MinimumSize = Size(0, 0)
+        work = self._work_area(saved['bounds'])
+        # Move first so GetDpiForWindow uses the destination monitor's coordinate system.
+        self._set_bounds(clamp_bounds(saved['bounds'], work))
+        x, y, width, height = saved['bounds']
+        width, height = scaled_size((width, height), saved['dpi'], self._dpi())
+        self._set_bounds(clamp_bounds((x, y, width, height), work, self._set_minimum(work)))
+
+    def _main_placement(self):
+        native = self.window.native
+        minimized = bool(self.user32.IsIconic(self.hwnd))
+        maximized = bool(self.user32.IsZoomed(self.hwnd))
+        rect = native.RestoreBounds if (minimized or maximized) else native.Bounds
+        if minimized:
+            wp = WINDOWPLACEMENT()
+            wp.length = ctypes.sizeof(wp)
+            if self.user32.GetWindowPlacement(self.hwnd, ctypes.byref(wp)):
+                maximized = bool(wp.flags & 2)  # WPF_RESTORETOMAXIMIZED
+        return {'bounds': (rect.X, rect.Y, rect.Width, rect.Height), 'dpi': self._dpi(), 'maximized': maximized}
+
+    def save_main_placement(self):
+        # Called on WinForms' UI thread after the user accepts a normal close.
+        if not self.placement_path or not self.installed:
+            return
+        path = self.placement_path
+        temporary = path.with_suffix('.' + uuid.uuid4().hex + '.tmp')
+        try:
+            current = self._saved_main if self._floating else self._main_placement()
+            saved = {key: current[key] for key in ('bounds', 'dpi', 'maximized')}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary.write_text(json.dumps(saved), encoding='utf-8')
+            temporary.replace(path)
+        except Exception:
+            logging.exception('Could not save ORCA window position')
+        finally:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                logging.debug('Could not clean up window placement temporary file')
 
     def _procedure(self, hwnd, message, wparam, lparam, subclass_id, reference):
         try:
             if message == 0x0083:  # WM_NCCALCSIZE: client occupies the entire frame.
                 return 0
+            if message == 0x02E0 and self.installed:  # WM_DPICHANGED
+                suggested = ctypes.cast(lparam, ctypes.POINTER(RECT)).contents
+                bounds = (suggested.left, suggested.top, suggested.right - suggested.left, suggested.bottom - suggested.top)
+                result = self.comctl32.DefSubclassProc(hwnd, message, wparam, lparam)
+                work = self._work_area(bounds)
+                minimum = self._set_minimum(work)
+                if not self.user32.IsZoomed(hwnd) and not self.user32.IsIconic(hwnd):
+                    self._set_bounds(clamp_bounds(bounds, work, minimum))
+                return result
             if message == 0x0112 and (wparam & 0xFFF0) == 0xF030 and self._floating:
                 # Native system-menu or snap maximize must not stretch the compact UI.
                 self._dispatch(self.exit_floating)
@@ -220,11 +332,8 @@ class WindowChrome:
             from System.Windows.Forms import FormWindowState
             form = self.window.native
             current = self.state()
-            native_bounds = form.RestoreBounds if current["maximized"] or current["minimized"] else form.Bounds
-            main_bounds = (native_bounds.X, native_bounds.Y, native_bounds.Width, native_bounds.Height)
             work = self._work_area()
-            self._saved_main = {"bounds": main_bounds, "dpi": self._dpi(),
-                                "maximized": current["maximized"], "on_top": current["always_on_top"],
+            self._saved_main = {**self._main_placement(), "on_top": current["always_on_top"],
                                 "maximize_box": bool(self.user32.GetWindowLongPtrW(self.hwnd, -16) & 0x00010000)}
             self._floating = True  # Update the native min-track rule before resizing.
             form.MinimumSize = Size(0, 0)
@@ -262,13 +371,7 @@ class WindowChrome:
             style = self.user32.GetWindowLongPtrW(self.hwnd, -16)
             style = style | 0x00010000 if saved["maximize_box"] else style & ~0x00010000
             self.user32.SetWindowLongPtrW(self.hwnd, -16, style)
-            work = self._work_area(saved["bounds"])
-            # Move to the original monitor first, then use its current DPI for sizing.
-            self._set_bounds(clamp_bounds(saved["bounds"], work))
-            x, y, width, height = saved["bounds"]
-            width, height = scaled_size((width, height), saved["dpi"], self._dpi())
-            minimum = self._set_minimum(work)
-            self._set_bounds(clamp_bounds((x, y, width, height), work, minimum))
+            self._restore_normal_bounds(saved)
             form.TopMost = saved["on_top"]
             if saved["maximized"]:
                 form.WindowState = FormWindowState.Maximized

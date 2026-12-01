@@ -68,7 +68,9 @@ class DesktopApi:
         try:
             with self.lock:
                 if self.is_busy():
-                    patch = {"theme": patch.get("theme")}
+                    allowed = ("theme", "palette", "reader_font_size", "reader_lang_in", "reader_lang_out",
+                               "reader_engine", "engine_settings")
+                    patch = {key: patch[key] for key in allowed if key in patch}
                 preferences = self.store.update(patch)
                 self.output_dir = Path(preferences["output_dir"])
                 self.state["output_dir"] = str(self.output_dir)
@@ -297,7 +299,7 @@ class DesktopApi:
     def test_engine(self, supplied):
         from engine_registry import test_connection, redact, secret_values
         with self.lock:
-            if self.is_busy() or self._testing_engine:
+            if self._testing_engine or (self.is_busy() and not (isinstance(supplied, dict) and supplied.get("context") == "reader")):
                 return {"ok": False, "error": "请等待当前任务或连接测试结束。"}
             self._testing_engine = True
         options = {}

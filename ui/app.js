@@ -9,6 +9,11 @@ const credentialStates=new Map();let credentialViewSequence=0,credentialMutation
 const translations = {zh:'简体中文',en:'英语','zh-tw':'繁体中文',ja:'日语',de:'德语',fr:'法语',ko:'韩语',es:'西班牙语'};
 const working = state => state && ['preparing','running','pausing','cancelling'].includes(state.status);
 const selectedEngine = () => catalog.find(engine => engine.id === $('engine').value);
+let batchEngine = '', readerEngine = '';
+const readerLanguages = {in:'',out:''};
+const inReader = () => document.documentElement.dataset.activeView === 'reader';
+const readingEngineId = () => readerEngine || batchEngine;
+const readingLanguage = suffix => readerLanguages[suffix] || $('lang-'+suffix).value;
 const iconMarkup = name => '<svg aria-hidden="true"><use href="#' + name + '"></use></svg>';
 const queueFiles = state => Array.isArray(state?.files) ? state.files : state?.file ? [state.file] : [];
 function toast(message) { $('toast').textContent=message; $('toast').hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,4500); }
@@ -19,11 +24,53 @@ async function invoke(method,...args) {
 }
 function applyTheme(theme) {
   const dark=theme==='dark'; document.documentElement.dataset.theme=dark?'dark':'light';
-  $('theme-label').textContent=dark?'亮色模式':'暗色模式';
   $('theme-icon').querySelector('use').setAttribute('href',dark?'#sun':'#moon');
   $('theme-toggle').setAttribute('aria-label',dark?'切换到亮色模式':'切换到暗色模式');
-  $('theme-toggle').title=dark?'切换到亮色模式':'切换到暗色模式';
 }
+function applyPalette(palette) {
+  const value = palette === 'graphite' ? 'graphite' : 'mono';
+  document.documentElement.dataset.palette = value;
+  for (const choice of $('palette-options').querySelectorAll('input')) choice.checked = choice.value === value;
+  $('palette-toggle').setAttribute('aria-label', '选择界面配色，当前为' + (value === 'mono' ? '经典黑白' : '石墨蓝'));
+}
+function closePalette(returnFocus = false) {
+  if ($('palette-options').hidden) return;
+  $('palette-options').hidden = true;
+  $('palette-toggle').setAttribute('aria-expanded','false');
+  if (returnFocus) $('palette-toggle').focus();
+}
+$('palette-toggle').onclick = () => {
+  if (!$('palette-options').hidden) { closePalette(); return; }
+  $('palette-options').hidden = false;
+  $('palette-toggle').setAttribute('aria-expanded','true');
+  $('palette-options').querySelector('input:checked').focus();
+};
+document.addEventListener('pointerdown', event => {
+  if (!$('appearance-controls').contains(event.target)) closePalette();
+});
+$('appearance-controls').addEventListener('focusout', event => {
+  if (!$('appearance-controls').contains(event.relatedTarget)) closePalette();
+});
+$('appearance-controls').addEventListener('keydown', event => {
+  if (event.key === 'Escape') closePalette(true);
+});
+$('palette-options').addEventListener('change', async event => {
+  if (!ready) return;
+  const previous = document.documentElement.dataset.palette;
+  const value = event.target.value;
+  applyPalette(value);
+  closePalette(true);
+  $('palette-toggle').disabled = true;
+  try {
+    const result = await invoke('save_preferences', {palette:value});
+    if (!result?.ok) {
+      applyPalette(previous);
+      toast(result?.error || '配色暂未保存。');
+    }
+  } finally {
+    $('palette-toggle').disabled = false;
+  }
+});
 function applyWindowState(state) {
   if(!state||typeof state.maximized!=='boolean')return;
   const wasFloating=windowFloating;
@@ -192,10 +239,17 @@ async function forgetCredentials(){
 function safePreferences() {
   readEngineFields();const profiles={};
   for(const engine of catalog){const values=engineValues[engine.id]||{},safe={};for(const field of engine.fields||[])if(field.type!=='password'&&!/(api.?key|secret|token|password|authorization)/i.test(field.name)&&values[field.name]!==undefined)safe[field.name]=values[field.name];profiles[engine.id]=safe;}
-  return {theme:document.documentElement.dataset.theme,lang_in:$('lang-in').value,lang_out:$('lang-out').value,output:document.querySelector('input[name="output"]:checked').value,engine:$('engine').value,page_mode:$('page-mode').value,engine_settings:profiles};
+  return {theme:document.documentElement.dataset.theme,lang_in:$('lang-in').value,lang_out:$('lang-out').value,output:document.querySelector('input[name="output"]:checked').value,engine:batchEngine,reader_engine:readerEngine,reader_lang_in:readerLanguages.in,reader_lang_out:readerLanguages.out,page_mode:$('page-mode').value,engine_settings:profiles};
 }
 function savePreferencesSoon(){if(!ready)return;clearTimeout(preferenceTimer);preferenceTimer=setTimeout(async()=>{const result=await invoke('save_preferences',safePreferences());if(result?.ok===false)toast(result.error||'设置暂未保存。');},350);}
-function options(mode){return {auto_save:$('auto-save').checked,translate_images:$('engine').value==='indextranslate'&&$('translate-images').checked,engine:$('engine').value,engine_settings:readEngineFields(),lang_in:$('lang-in').value,lang_out:$('lang-out').value,page_mode:mode||$('page-mode').value,pages:$('pages').value.trim(),output:document.querySelector('input[name="output"]:checked').value};}
+function profileFor(id){
+  return id===$('engine').value ? readEngineFields() : {...(engineValues[id]||{})};
+}
+function readerOptions(){
+  const engine=readingEngineId();
+  return {engine,engine_settings:profileFor(engine),lang_in:readingLanguage('in'),lang_out:readingLanguage('out')};
+}
+function options(mode){return {auto_save:$('auto-save').checked,translate_images:batchEngine==='indextranslate'&&$('translate-images').checked,engine:batchEngine,engine_settings:profileFor(batchEngine),lang_in:$('lang-in').value,lang_out:$('lang-out').value,page_mode:mode||$('page-mode').value,pages:$('pages').value.trim(),output:document.querySelector('input[name="output"]:checked').value};}
 function fieldElement(field,values){
   const label=document.createElement('label');label.className=field.type==='checkbox'?'checkbox-field':'field';
   const input=document.createElement('input');input.id='setting-'+field.name;input.dataset.field=field.name;input.type=field.type==='checkbox'?'checkbox':field.type==='password'?'password':'text';input.autocomplete='off';input.spellcheck=false;
@@ -214,14 +268,31 @@ function renderEngineFields(){
   if(!fields.length){const empty=document.createElement('div');empty.className='engine-empty';empty.textContent='无需密钥。选择服务后即可开始翻译，使用时需要联网。';container.append(empty);}
   for(const field of fields.filter(f=>!f.advanced))container.append(fieldElement(field,values));
   const advanced=fields.filter(f=>f.advanced);if(advanced.length){const details=document.createElement('details');details.className='engine-advanced';const summary=document.createElement('summary');summary.textContent='高级参数';const contents=document.createElement('div');for(const field of advanced)contents.append(fieldElement(field,values));details.append(summary,contents);container.append(details);}
-  readEngineFields();$('settings-button').title=engine?.label||'引擎设置';renderCredentialControls();void loadCredentials();
+  readEngineFields();$('sidebar-engine-name').textContent=engine?.label||'';$('settings-button').title=engine?.label||'引擎设置';renderCredentialControls();void loadCredentials();
 }
 function populateEngines(engines,preferences){
   catalog=engines||[];engineValues=JSON.parse(JSON.stringify(preferences.engine_settings||{}));$('engine').replaceChildren();const groups=new Map();
   for(const engine of catalog){const category=engine.category||'翻译服务';if(!groups.has(category)){const group=document.createElement('optgroup');group.label=category;groups.set(category,group);$('engine').append(group);}const option=document.createElement('option');option.value=engine.id;option.textContent=engine.label;groups.get(category).append(option);}
-  $('engine').value=catalog.some(e=>e.id===preferences.engine)?preferences.engine:catalog.find(e=>e.id==='bing')?.id||catalog[0]?.id||'';renderEngineFields();
+  batchEngine=catalog.some(e=>e.id===preferences.engine)?preferences.engine:catalog.find(e=>e.id==='bing')?.id||catalog[0]?.id||'';
+  readerEngine=catalog.some(e=>e.id===preferences.reader_engine)?preferences.reader_engine:'';
+  for(const suffix of ['in','out']){
+    const stored=preferences['reader_lang_'+suffix];
+    readerLanguages[suffix]=Array.from($('lang-'+suffix).options).some(option=>option.value===stored)?stored:'';
+  }
+  $('engine').value=inReader()?readingEngineId():batchEngine;
+  renderEngineFields();
 }
-function openSettings(){if(windowFloating||working(currentState)||!ready)return;$('settings-overlay').hidden=false;$('settings-dialog').show();$('engine').focus();void loadCredentials();}
+function syncEngineContext(){
+  const reading=inReader(),id=reading?readingEngineId():batchEngine;
+  $('settings-title').textContent=reading?'阅读翻译引擎':'文档翻译引擎';
+  $('settings-button').disabled=!reading&&working(currentState);
+  if(catalog.length && $('engine').value!==id){
+    readEngineFields();
+    $('engine').value=id;
+    renderEngineFields();
+  }
+}
+function openSettings(){if(windowFloating||(!inReader()&&working(currentState))||!ready)return;syncEngineContext();$('settings-overlay').hidden=false;$('settings-dialog').show();$('engine').focus();void loadCredentials();}
 function closeSettings(){if(credentialMutation)return;readEngineFields();savePreferencesSoon();$('settings-dialog').close();$('settings-overlay').hidden=true;scheduleValidation();$('settings-button').focus();}
 function updateRangeUi(){$('range-field').hidden=$('page-mode').value!=='custom';updateButtons();scheduleValidation();}
 function updateButtons(){
@@ -229,7 +300,54 @@ function updateButtons(){
   $('translate-button').disabled=!ready||!hasFiles||isBusy;$('trial-button').disabled=!ready||!hasFiles||isBusy;
   const caption=currentState?.status==='paused'?'重新开始翻译':isBusy?'翻译进行中…':$('page-mode').value==='all'?(files.length>1?'翻译全部 '+files.length+' 份':'翻译全文'):'翻译所选页';
   $('translate-button').innerHTML=caption+(isBusy?'':iconMarkup('arrow'));
+  $('translate-button').hidden=!!working(currentState);
   $('trial-button').textContent=files.length>1?'每份试译 5 页':'试译 '+Math.min(5,files[0]?.pages||5)+' 页';
+}
+
+// Keep the same controls, values and listeners when a narrow window needs a drawer.
+const narrowWorkspace=window.matchMedia('(max-width:1000px)');
+const optionsDrawer=$('job-options-drawer');
+function placeJobOptions() {
+  const slot=narrowWorkspace.matches?optionsDrawer:$('options-slot');
+  if(!narrowWorkspace.matches && optionsDrawer.open)optionsDrawer.close();
+  if($('job-options').parentElement!==slot)slot.append($('job-options'));
+}
+narrowWorkspace.addEventListener('change',placeJobOptions);
+placeJobOptions();
+$('show-job-options').onclick=()=>optionsDrawer.showModal();
+$('close-job-options').onclick=()=>optionsDrawer.close();
+optionsDrawer.addEventListener('click',event=>{
+  if(event.target!==optionsDrawer)return;
+  const bounds=optionsDrawer.getBoundingClientRect();
+  if(event.clientX<bounds.left || event.clientX>bounds.right || event.clientY<bounds.top || event.clientY>bounds.bottom)optionsDrawer.close();
+});
+
+function showTaskOptions(task,outputDir,busy){
+  $('options-fields').hidden=!!busy;
+  $('active-options').hidden=!busy;
+  $('job-options-heading').textContent=busy?'本次翻译':'翻译选项';
+  if(!busy)return;
+  const entries=[
+    ['语言',[translations[task.lang_in]||task.lang_in,translations[task.lang_out]||task.lang_out].filter(Boolean).join(' → ')],
+    ['翻译范围',task.pages_label],
+    ['输出格式',({mono:'仅译文',dual:'双语对照',both:'译文 + 双语'})[task.output]],
+    ['自动保存进度',task.auto_save?'已开启':'已关闭'],
+    ['翻译图片中的文字',task.translate_images?'已开启':'已关闭'],
+    ['保存到',outputDir]
+  ];
+  const list=$('active-options');
+  const fingerprint=JSON.stringify(entries);
+  if(list.dataset.options===fingerprint)return;
+  list.dataset.options=fingerprint;
+  list.replaceChildren();
+  for(const [label,value] of entries){
+    if(!value)continue;
+    const term=document.createElement('dt');
+    const detail=document.createElement('dd');
+    term.textContent=label;
+    detail.textContent=value;
+    list.append(term,detail);
+  }
 }
 function localRangeSummary(){const files=queueFiles(currentState);if(!files.length)return '选中文档后显示翻译页数';if($('page-mode').value==='all')return files.length+' 份文档 · 共 '+files.reduce((sum,file)=>sum+(file.pages||0),0)+' 页';return '指定页码将应用到每份文档';}
 function scheduleValidation(){clearTimeout(validationTimer);validationTimer=setTimeout(validateRange,280);}
@@ -241,7 +359,7 @@ async function validateRange(){
   else if(['pages','page_mode','range'].includes(result?.field)||$('page-mode').value==='custom'&&result?.error){$('pages-feedback').textContent=result.error;$('pages-feedback').classList.add('invalid');$('pages').setAttribute('aria-invalid','true');}
 }
 function updateJobOptions(busy) {
-  const canTranslateImages = selectedEngine()?.id === 'indextranslate';
+  const canTranslateImages = batchEngine === 'indextranslate';
   $('auto-save').disabled = busy;
   $('translate-images').disabled = busy || !canTranslateImages;
   if (!canTranslateImages) $('translate-images').checked = false;
@@ -351,11 +469,11 @@ async function resumeRecovery(item) {
   renderTaskActions(currentState);
   recoveryMessage('');
   try {
-    const engine = selectedEngine();
+    const engine = catalog.find(entry=>entry.id===batchEngine);
     // The backend restores the job's own options, and looks up bound vault
     // keys. Send session credentials only when the visible provider matches.
     const supplied = engine?.id === item.engine
-      ? { engine: engine.id, engine_settings: readEngineFields() } : {};
+      ? { engine: engine.id, engine_settings: profileFor(engine.id) } : {};
     const result = await invoke('resume_saved',item.id,supplied);
     if (!result?.ok) {
       recoveryMessage(result?.error || '无法继续翻译，请检查保存的任务。');
@@ -426,15 +544,27 @@ $('confirm-discard-recovery').onclick = async () => {
 function formatBytes(value){return ((value||0)/1048576).toFixed(2)+' MB';}
 function renderQueue(files,isBusy){
   const fingerprint=JSON.stringify(files)+'|'+isBusy;if(fingerprint===queueFingerprint)return;queueFingerprint=fingerprint;
-  $('file-list').replaceChildren();$('file-list').hidden=!files.length;$('file-count').hidden=!files.length;$('file-count').textContent=files.length+' 份';$('clear-files').hidden=!files.length;$('clear-files').disabled=isBusy;
+  const previousIds=new Set(Array.from($('file-list').children,row=>row.dataset.fileId));
+  $('file-list').replaceChildren();$('file-list').hidden=!files.length;
+  $('empty-add').hidden=files.length>0;
+  $('queue-columns').hidden=!files.length;
+  $('clear-files').hidden=!files.length||isBusy;
   for(const file of files){
     const row=document.createElement('div');row.className='queue-row'+(file.status==='running'?' is-running':'');row.dataset.fileId=file.id||file.path;row.innerHTML='<svg class="queue-icon" aria-hidden="true"><use href="#document"/></svg>';
-    const info=document.createElement('div');info.className='queue-info';const name=document.createElement('strong');name.textContent=file.name;name.title=file.path||file.name;const meta=document.createElement('small');meta.textContent=(file.pages||0)+' 页 · '+formatBytes(file.bytes)+(file.has_text===false?' · 可能为扫描版':'');info.append(name,meta);
+    if(!previousIds.has(row.dataset.fileId))row.classList.add('new-file');
+    const info=document.createElement('div');info.className='queue-info';const name=document.createElement('strong');name.textContent=file.name;name.title=file.path||file.name;const meta=document.createElement('small');meta.textContent=formatBytes(file.bytes)+(file.has_text===false?' · 可能为扫描版':'');info.append(name,meta);
     if(file.error){const error=document.createElement('small');error.className='queue-error';error.textContent=file.error;info.append(error);}
     const actions=document.createElement('div');actions.className='queue-actions';const status=document.createElement('span');status.className='queue-status'+(file.status==='error'?' is-error':'');status.textContent=({paused:'已暂停',pausing:'正在保存',ready:'待翻译',queued:'等待中',running:'处理中 '+Math.floor(file.progress||0)+'%',done:'已完成',error:'未完成',cancelled:'已取消'})[file.status]||'待翻译';actions.append(status);
     for(const [kind,title]of[['dual','双语 ↗'],['mono','译文 ↗']])if(file.results?.[kind]){const button=document.createElement('button');button.className='queue-result';button.textContent=title;button.setAttribute('aria-label','打开 '+file.name+' 的'+(kind==='dual'?'双语文档':'译文'));button.onclick=async()=>{const result=await invoke('open_queue_result',file.id,kind);if(result?.error)toast(result.error);};actions.append(button);}
     if(!isBusy){const remove=document.createElement('button');remove.className='queue-remove';remove.innerHTML=iconMarkup('close');remove.title='从队列移除';remove.setAttribute('aria-label','移除 '+file.name);remove.onclick=async()=>{const result=await invoke('remove_file',file.id);if(result?.error)showError(result.error);else showError(null);await poll();};actions.append(remove);}
-    row.append(info,actions);$('file-list').append(row);
+    const pages=document.createElement('span');pages.className='queue-pages';pages.textContent=(file.pages||0).toLocaleString();pages.setAttribute('aria-label',pages.textContent+' 页');
+    if(file.status==='running'){
+      const progress=document.createElement('progress');
+      progress.max=100;progress.value=Math.max(0,Math.min(100,file.progress||0));
+      progress.setAttribute('aria-label',file.name+' 翻译进度');
+      info.append(progress);
+    }
+    row.append(info,pages,actions);$('file-list').append(row);
   }
 }
 function dateText(value){const date=new Date(typeof value==='number'&&value<1e12?value*1000:value);return Number.isNaN(date.getTime())?'':date.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})+' '+date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});}
@@ -443,7 +573,7 @@ function renderHistory(history){
   if(!items.length){$('history-list').innerHTML='<div class="history-empty">'+iconMarkup('clock')+'<p>翻译过的文档会保留在这里<span>下次打开 ORCA，仍可快速找到结果。</span></p></div>';return;}
   $('history-list').replaceChildren();for(const item of items){const row=document.createElement('div');row.className='history-row';row.innerHTML=iconMarkup('document');const info=document.createElement('div');info.className='history-info';const name=document.createElement('strong');name.textContent=item.file_name||'PDF 文档';name.title=name.textContent;const meta=document.createElement('small');meta.textContent=[dateText(item.created_at),item.engine_label,item.pages_label].filter(Boolean).join(' · ');info.append(name,meta);const actions=document.createElement('div');actions.className='history-actions';const status=document.createElement('span');status.className='history-status';status.textContent=({done:'已完成',cancelled:'已取消',error:'未完成',running:'处理中'})[item.status]||item.status;actions.append(status);
     for(const [kind,title]of[['dual','双语 ↗'],['mono','译文 ↗']])if(item.results?.[kind]){const button=document.createElement('button');button.className='text-button';button.textContent=title;button.onclick=async()=>{const result=await invoke('open_history_result',item.id,kind);if(result?.error)toast(result.error);};actions.append(button);}
-    const again=document.createElement('button');again.className='text-button';again.textContent='再次翻译';again.dataset.historySelect='true';again.disabled=working(currentState);again.onclick=async()=>{const result=await invoke('select_history',item.id);if(result?.ok){showError(null);await poll();$('workspace').scrollIntoView({behavior:'smooth'});}else if(result?.error)toast(result.error);};actions.append(again);row.append(info,actions);$('history-list').append(row);}
+    const again=document.createElement('button');again.className='text-button';again.textContent='再次翻译';again.dataset.historySelect='true';again.disabled=working(currentState);again.onclick=async()=>{const result=await invoke('select_history',item.id);if(result?.ok){showError(null);await poll();$('nav-workspace').click();}else if(result?.error)toast(result.error);};actions.append(again);row.append(info,actions);$('history-list').append(row);}
 }
 function updateStages(state){let step=0;if(/翻译正文|重试|网络/.test(state.stage||''))step=1;if(/排版|字体|页面|保存|结果|翻译完成/.test(state.stage||''))step=2;document.querySelectorAll('.stage-steps li').forEach((item,index)=>{item.classList.toggle('active',index===step&&working(state));item.classList.toggle('complete',index<step&&working(state)||state.status==='done');});}
 function elapsedText(seconds){seconds=Math.max(0,Math.floor(seconds||0));return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');}
@@ -453,9 +583,13 @@ function render(state){
   updateJobOptions(isBusy);
   $('workspace').classList.toggle('is-working',isBusy);$('file-button').classList.toggle('has-files',files.length>0);
   $('file-name').textContent=files.length?'已选择 '+files.length+' 份 PDF':'选择 PDF 文件';$('file-name').title=files.length===1?files[0].name:'';
-  $('file-meta').textContent=files.length?'共 '+files.reduce((sum,item)=>sum+(item.pages||0),0)+' 页 · '+formatBytes(files.reduce((sum,item)=>sum+(item.bytes||0),0)):'可一次选择多份论文、书籍或报告';
-  $('choose-label').innerHTML=(files.length?'添加文件':'选择文件')+iconMarkup('plus');$('scan-note').hidden=!files.some(item=>item.has_text===false);
-  renderQueue(files,isBusy);$('file-button').disabled=isBusy;$('folder-button').disabled=isBusy;$('settings-button').disabled=isBusy;$('cancel-button').hidden=!isBusy;$('trial-button').hidden=isBusy;
+  $('file-meta').hidden=!files.length;
+  $('file-meta').textContent=files.reduce((sum,item)=>sum+(item.pages||0),0).toLocaleString()+' 页';
+  $('choose-label').textContent='添加 PDF';
+  $('file-button').hidden=!files.length||isBusy;
+  $('scan-note').hidden=isBusy||!files.some(item=>item.has_text===false);
+  showTaskOptions(task,state.output_dir,isBusy);
+  renderQueue(files,isBusy);$('file-button').disabled=isBusy;$('folder-button').disabled=isBusy;$('settings-button').disabled=isBusy&&!inReader();$('cancel-button').hidden=!isBusy;$('trial-button').hidden=isBusy;
   for(const id of ['lang-in','lang-out','page-mode','pages'])$(id).disabled=isBusy;document.querySelectorAll('input[name="output"]').forEach(input=>input.disabled=isBusy);document.querySelectorAll('[data-history-select]').forEach(button=>button.disabled=isBusy);
   $('output-dir').textContent=state.output_dir||'';$('output-dir').title=state.output_dir||'';updateButtons();
   $('progress-card').hidden=state.status==='idle';const totals=batch.total||files.length;const done=batch.completed??files.filter(item=>item.status==='done').length;const failed=batch.failed??files.filter(item=>item.status==='error').length;const cancelled=batch.cancelled??files.filter(item=>item.status==='cancelled').length;
@@ -468,7 +602,8 @@ function render(state){
   const lastUpdate=state.activity?.last_update_at;if(state.status==='running'&&lastUpdate){const stamp=typeof lastUpdate==='number'?lastUpdate*1000:Date.parse(lastUpdate);if(Date.now()-stamp>20000)$('progress-description').textContent='当前步骤仍在处理中；翻译服务响应可能较慢。';}
   const error=state.error||localError;$('error-message').textContent=error||'';$('error-message').hidden=!error;
   $('result-actions').hidden=isBusy||state.status==='idle';$('batch-summary').textContent=[done+' 份已完成',failed?failed+' 份未完成':null,cancelled?cancelled+' 份已取消':null].filter(Boolean).join(' · ');$('continue-full').hidden=!task.trial||state.status!=='done';
-  $('action-hint').textContent=isBusy?'完成的结果可从列表中打开。':files.length>1?'使用相同设置，按顺序逐份翻译。':'不确定效果？先试译几页。';
+  $('queue-summary-text').textContent=isBusy?$('stage').textContent+' · 队列进度 '+percent+'%':totals&&state.status!=='idle'?$('stage').textContent:files.length?'已准备好 '+files.length+' 份文档':'请选择要翻译的文档';
+  $('action-hint').textContent=files.length>1?'每份文档取前 5 页。':'先试译几页，确认文档效果。';
   if(Array.isArray(state.history))renderHistory(state.history);if(state.status!==lastStatus){if(['done','partial','cancelled','error'].includes(state.status))refreshHistory();if(state.status==='done'&&lastStatus)toast('队列翻译完成，文件已保存。');if (lastStatus !== null && !working(state)) void refreshRecoveries();
     $('cancel-button').disabled=false;lastStatus=state.status;}
   if(identity!==fileIdentity){fileIdentity=identity;scheduleValidation();}
@@ -479,10 +614,11 @@ async function poll(){if(!ready||polling)return;polling=true;try{const [state,na
 async function refreshHistory(){const data=await invoke('get_bootstrap');if(data?.history)renderHistory(data.history);}
 async function start(mode){
   if(!ready||working(currentState)||submitting||recoveryBusy)return;submitting=true;updateButtons();showError(null);const request=options(mode);
-  try{const valid=await invoke('validate_options',request);if(!valid?.ok){showError(valid?.error||'请检查翻译设置。');if(valid?.field==='engine')openSettings();return;}await invoke('save_preferences',safePreferences());const result=await invoke('start_translation',request);if(result?.ok){$('auto-save').checked=false;$('translate-images').checked=false;$('selection-notice').hidden=true;await poll();$('progress-card').scrollIntoView({behavior:'smooth',block:'nearest'});}else{showError(result?.error||'未能开始翻译。');if(result?.field==='engine')openSettings();}}finally{submitting=false;updateButtons();}
+  try{const valid=await invoke('validate_options',request);if(!valid?.ok){showError(valid?.error||'请检查翻译设置。');if(valid?.field==='engine')openSettings();else if(['pages','range','page_mode'].includes(valid?.field)){if(narrowWorkspace.matches&&!optionsDrawer.open)optionsDrawer.showModal();($('range-field').hidden?$('page-mode'):$('pages')).focus();}return;}await invoke('save_preferences',safePreferences());const result=await invoke('start_translation',request);if(result?.ok){$('auto-save').checked=false;$('translate-images').checked=false;$('selection-notice').hidden=true;await poll();$('progress-card').scrollIntoView({behavior:'smooth',block:'nearest'});}else{showError(result?.error||'未能开始翻译。');if(result?.field==='engine')openSettings();}}finally{submitting=false;updateButtons();}
 }
 $('theme-toggle').onclick=()=>{applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');savePreferencesSoon();};
 $('file-button').onclick=async()=>{const result=await invoke('pick_file');if(result?.error)showError(result.error);else if(result?.ok)showError(null);const rejected=result?.rejected||[];$('selection-notice').textContent=rejected.length?'未加入 '+rejected.length+' 份文件：'+rejected.map(item=>(item.name||'文件')+'（'+(item.error||'无法读取')+'）').join('；'):'';$('selection-notice').hidden=!rejected.length;await poll();};
+$('empty-add').onclick=()=>$('file-button').click();
 $('clear-files').onclick=async()=>{const result=await invoke('clear_files');if(result?.error)showError(result.error);else{showError(null);$('selection-notice').hidden=true;}await poll();};
 $('folder-button').onclick=async()=>{const result=await invoke('pick_output');if(result?.error)toast(result.error);await poll();};
 $('settings-button').onclick=openSettings;$('close-settings').onclick=closeSettings;$('settings-overlay').onclick=closeSettings;
@@ -493,9 +629,36 @@ $('settings-dialog').addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();closeSettings();return;}
   if(event.key==='Tab'){const list=Array.from($('settings-dialog').querySelectorAll('button,input,select,summary,[tabindex]')).filter(item=>!item.disabled&&item.offsetParent!==null&&item.tabIndex>=0);const first=list[0],last=list.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}
 });
-$('engine').addEventListener('change',()=>{updateJobOptions(working(currentState));renderEngineFields();savePreferencesSoon();scheduleValidation();});
-$('engine-test-button').onclick=async()=>{if(checkingConnection)return;checkingConnection=true;$('engine-test-button').disabled=true;$('engine-test-button').textContent='正在测试…';$('connection-feedback').hidden=false;$('connection-feedback').textContent='正在向所选服务发送测试文本…';const engineId=$('engine').value;try{const result=await invoke('test_engine',options());if(engineId===$('engine').value)$('connection-feedback').textContent=result?.ok?(result.message||'连接成功，可以使用此引擎。'):(result?.error||'连接失败，请检查服务地址和凭据。');}finally{checkingConnection=false;$('engine-test-button').disabled=false;$('engine-test-button').textContent='测试连接';}};
-$('page-mode').onchange=()=>{updateRangeUi();savePreferencesSoon();};$('pages').addEventListener('input',scheduleValidation);for(const id of ['lang-in','lang-out'])$(id).onchange=()=>{savePreferencesSoon();scheduleValidation();};document.querySelectorAll('input[name="output"]').forEach(input=>input.onchange=savePreferencesSoon);
+$('engine').addEventListener('change',()=>{
+  const previousReadingEngine = readingEngineId();
+  if(inReader())readerEngine=$('engine').value;
+  else batchEngine=$('engine').value;
+  updateJobOptions(working(currentState));renderEngineFields();savePreferencesSoon();scheduleValidation();
+  if(readingEngineId() !== previousReadingEngine) window.orcaReader?.settingsChanged();
+});
+$('engine-test-button').onclick=async()=>{
+  if(checkingConnection)return;
+  const inReadingView=inReader(),engineId=$('engine').value,view=credentialViewSequence;
+  const request=inReadingView?{...readerOptions(),context:'reader'}:options();
+  checkingConnection=true;
+  $('engine-test-button').disabled=true;
+  $('engine-test-button').textContent='正在测试…';
+  $('connection-feedback').hidden=false;
+  $('connection-feedback').textContent='正在向所选服务发送测试文本…';
+  try{
+    const result=await invoke('test_engine',request);
+    if(view===credentialViewSequence && engineId===$('engine').value && inReadingView===inReader())
+      $('connection-feedback').textContent=result?.ok?(result.message||'连接成功，可以使用此引擎。'):(result?.error||'连接失败，请检查服务地址和凭据。');
+  }finally{
+    checkingConnection=false;$('engine-test-button').disabled=credentialMutation;$('engine-test-button').textContent='测试连接';
+  }
+};
+$('page-mode').onchange=()=>{updateRangeUi();savePreferencesSoon();};$('pages').addEventListener('input',scheduleValidation);
+for(const suffix of ['in','out']) $('lang-'+suffix).onchange=()=>{
+  savePreferencesSoon();scheduleValidation();
+  if (!readerLanguages[suffix]) window.orcaReader?.settingsChanged();
+};
+document.querySelectorAll('input[name="output"]').forEach(input=>input.onchange=savePreferencesSoon);
 $('translate-button').onclick=()=>start();$('trial-button').onclick=()=>start('first5');$('continue-full').onclick=()=>{$('page-mode').value='all';updateRangeUi();start('all');};
 $('cancel-button').onclick=()=>requestTaskAction('cancel');$('floating-cancel').onclick=()=>requestTaskAction('cancel');
 $('pause-button').onclick=()=>requestTaskAction('pause');$('floating-pause').onclick=()=>requestTaskAction('pause');
@@ -541,7 +704,7 @@ async function bootstrapWorkspace(generation){
     // A failed frontend attempt may have left a credential read in flight.
     // Invalidate it before rebuilding fields, rather than overwriting new input.
     credentialViewSequence++;for(const meta of credentialStates.values())meta.token++;credentialStates.clear();
-    const prefs=data.preferences||{};applyTheme(prefs.theme||'light');populateEngines(data.engines,prefs);
+    const prefs=data.preferences||{};applyTheme(prefs.theme||'light');applyPalette(prefs.palette);populateEngines(data.engines,prefs);
     for(const [id,key]of[['lang-in','lang_in'],['lang-out','lang_out'],['page-mode','page_mode']])if(prefs[key]&&Array.from($(id).options).some(option=>option.value===prefs[key]))$(id).value=prefs[key];
     const output=Array.from(document.querySelectorAll('input[name="output"]')).find(input=>input.value===prefs.output);if(output)output.checked=true;
     if(credentialFields(selectedEngine()).length){
@@ -556,7 +719,9 @@ async function bootstrapWorkspace(generation){
     const [state,nativeState]=await Promise.all([startupInvoke('get_state'),startupInvoke('window_get_state')]);
     if(generation!==startupGeneration)return;
     if(!state?.status)throw new Error(state?.error||'无法读取工作区状态，请重试。');
-    $('version').textContent='ORCA '+(data.version||'0.9.1');renderHistory(data.history||[]);render(state);applyWindowState(nativeState);
+    window.__orcaReaderFontSize=prefs.reader_font_size;
+    window.orcaReader?.setFontSize?.(prefs.reader_font_size);
+    $('version').textContent='ORCA '+(data.version||'0.10.1');renderHistory(data.history||[]);render(state);applyWindowState(nativeState);
     ready=true;startupFailed=false;updateRangeUi();syncAppInert();
     document.documentElement.dataset.startup='ready';$('startup-card').setAttribute('aria-busy','false');$('startup-overlay').hidden=true;
     window.__orcaStartupVisible=false;window.__orcaReady=true;
@@ -601,5 +766,8 @@ syncAppInert();
 window.addEventListener('pywebviewready',connect);if(window.pywebview?.api)connect();
 setTimeout(()=>{if(!connectStarted&&!ready)showStartupError('窗口已打开，但本地服务尚未连接。请重试或退出后重新打开。');},30000);
 
-// The reader shares session engine settings; credential persistence is explicit.
-window.orcaReaderHost={invoke,options,toast,isReady:()=>ready,engineLabel:()=>selectedEngine()?.label||'未选择引擎',savePreferences:savePreferencesSoon,engineId:()=>selectedEngine()?.id,isBatchBusy:()=>working(currentState)};
+// Provider credentials and model profiles are shared per engine. Each workflow chooses its engine and language pair.
+window.orcaReaderHost={
+  invoke,toast,options:readerOptions,engineId:readingEngineId,language:readingLanguage,syncEngineContext,isReady:()=>ready,
+  setLanguages(source,target){readerLanguages.in=source;readerLanguages.out=target;savePreferencesSoon();}
+};

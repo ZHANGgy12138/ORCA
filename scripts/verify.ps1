@@ -1,14 +1,14 @@
 param([switch]$Translate, [switch]$CancelTest, [switch]$UiTest, [switch]$BatchTest, [switch]$FloatingTest, [switch]$ReaderTest, [switch]$IndexTest, [switch]$FigureLabels, [switch]$EngineTest, [switch]$FreeEngineTest, [switch]$ExportTest, [switch]$Launch, [string]$InputPdf, [string]$SecondPdf, [string]$TestEngine = "bing", [string]$TestPages = "7")
 $ErrorActionPreference = 'Stop'
 $translationRoot = Split-Path $PSScriptRoot -Parent
-$translationBuildStamp = (Get-Item -LiteralPath (Join-Path $translationRoot 'dist\ORCA-0.9.1\ORCA.exe')).LastWriteTimeUtc.Ticks
+$translationBuildStamp = (Get-Item -LiteralPath (Join-Path $translationRoot 'dist\ORCA-0.10.1\ORCA.exe')).LastWriteTimeUtc.Ticks
 $translationTestParent = Join-Path $translationRoot ('build\portable test\' + $translationBuildStamp)
-$translationTarget = Join-Path $translationTestParent 'ORCA-0.9.1'
+$translationTarget = Join-Path $translationTestParent 'ORCA-0.10.1'
 New-Item -ItemType Directory -Path $translationTestParent -Force | Out-Null
 if (-not (Test-Path -LiteralPath (Join-Path $translationTarget 'ORCA.exe'))) {
-    Copy-Item -LiteralPath (Join-Path $translationRoot 'dist\ORCA-0.9.1') -Destination $translationTestParent -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $translationRoot 'dist\ORCA-0.10.1') -Destination $translationTestParent -Recurse -Force
 }
-$env:PDFMT_DATA_DIR = Join-Path $translationRoot 'test-data\orca-v091-frozen'
+$env:PDFMT_DATA_DIR = Join-Path $translationRoot 'test-data\orca-v0101-frozen'
 $env:PDFMT_REPORT = Join-Path $env:PDFMT_DATA_DIR 'diagnostics.json'
 $env:PYTHONPATH = $null
 $env:PATH = $env:SystemRoot + '\system32;' + $env:SystemRoot

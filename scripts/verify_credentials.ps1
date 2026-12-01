@@ -11,12 +11,12 @@ if ($Source) {
     $orcaPrefix = @(('"' + (Join-Path $orcaRoot 'app.py') + '"'))
     $env:PYTHONPATH = Join-Path $orcaRoot 'vendor'
 } else {
-    $orcaStamp = (Get-Item -LiteralPath (Join-Path $orcaRoot 'dist\ORCA-0.9.1\ORCA.exe')).LastWriteTimeUtc.Ticks
+    $orcaStamp = (Get-Item -LiteralPath (Join-Path $orcaRoot 'dist\ORCA-0.10.1\ORCA.exe')).LastWriteTimeUtc.Ticks
     $orcaCopyParent = Join-Path $orcaRoot ('build\portable test\' + $orcaStamp)
-    $orcaCopy = Join-Path $orcaCopyParent 'ORCA-0.9.1'
+    $orcaCopy = Join-Path $orcaCopyParent 'ORCA-0.10.1'
     if (-not (Test-Path -LiteralPath (Join-Path $orcaCopy 'ORCA.exe'))) {
         New-Item -ItemType Directory -Path $orcaCopyParent -Force | Out-Null
-        Copy-Item -LiteralPath (Join-Path $orcaRoot 'dist\ORCA-0.9.1') -Destination $orcaCopyParent -Recurse -Force
+        Copy-Item -LiteralPath (Join-Path $orcaRoot 'dist\ORCA-0.10.1') -Destination $orcaCopyParent -Recurse -Force
     }
     $orcaExecutable = Join-Path $orcaCopy 'ORCA.exe'
     $orcaPrefix = @()

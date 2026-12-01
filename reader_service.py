@@ -222,6 +222,7 @@ class ReaderService:
         self._lock = threading.RLock()
         self._closed = False
         self._document = None
+        self._documents = {}
         self._server = self._server_thread = None
         self._latest_request = 0
         self._active = None
@@ -240,12 +241,17 @@ class ReaderService:
             self._server_thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True, name="orca-reader-pdf")
             self._server_thread.start()
 
-    def open_file(self, filename):
+    def _register_file(self, filename, *, replace=False):
         try:
             import pymupdf
             path = Path(filename).resolve(strict=True)
             if path.suffix.lower() != ".pdf" or not path.is_file():
                 raise ValueError("请选择 PDF 文件。")
+            if not replace:
+                with self._lock:
+                    for existing in self._documents.values():
+                        if existing["path"] == path:
+                            return {"ok": True, "document": existing["info"]}
             with pymupdf.open(path) as pdf:
                 if pdf.needs_pass:
                     raise ValueError("这份 PDF 需要密码，请先解密再打开。")
@@ -257,16 +263,21 @@ class ReaderService:
                 if self._closed:
                     raise ValueError("阅读窗口正在关闭。")
                 self._start_server_locked()
-                for job in self._jobs.values():
-                    job.cancelled.set()
-                self._cache.clear()
-                self._cache_characters = 0
+                if not replace:
+                    for existing in self._documents.values():
+                        if existing["path"] == path:
+                            return {"ok": True, "document": existing["info"]}
                 doc_id = secrets.token_urlsafe(24)
                 route = "/pdf/" + secrets.token_urlsafe(32) + ".pdf"
-                self._document = {"id": doc_id, "path": path, "route": route}
                 document = {"id": doc_id, "name": path.name, "pages": pages, "has_text": has_text,
                     "url": f"http://127.0.0.1:{self._server.server_port}{route}"}
-            self._retire_idle_worker()
+                entry = {"id": doc_id, "path": path, "route": route, "info": document}
+                if replace:
+                    self._documents.clear()
+                    self._set_active_locked(entry)
+                self._documents[doc_id] = entry
+            if replace:
+                self._retire_idle_worker()
             return {"ok": True, "document": document}
         except Exception as exc:
             if isinstance(exc, ValueError):
@@ -274,6 +285,38 @@ class ReaderService:
             else:
                 message = "无法打开这份 PDF，请检查文件是否存在、可读取且未损坏。"
             return {"ok": False, "error": message}
+
+    def open_file(self, filename):
+        return self._register_file(filename, replace=True)
+
+    def add_files(self, filenames):
+        documents, errors = {}, []
+        for filename in filenames:
+            result = self._register_file(filename)
+            if result["ok"]:
+                info = result["document"]
+                documents[info["id"]] = info
+            else:
+                errors.append(f'{Path(filename).name} · {result["error"]}')
+        return {"ok": bool(documents), "documents": list(documents.values()), "error": "\n".join(errors)}
+
+    def _set_active_locked(self, entry):
+        for job in self._jobs.values():
+            job.cancelled.set()
+        self._cache.clear()
+        self._cache_characters = 0
+        self._document = entry
+
+    def activate_document(self, doc_id):
+        with self._lock:
+            entry = self._documents.get(doc_id)
+            if self._closed or not entry:
+                return {"ok": False, "error": "文档已关闭，请重新打开。"}
+            if entry is self._document:
+                return {"ok": True}
+            self._set_active_locked(entry)
+        self._retire_idle_worker()
+        return {"ok": True}
 
     def _cancel_locked(self, request_id=None):
         if self._active and (request_id is None or self._active.request_id == request_id):
@@ -288,13 +331,15 @@ class ReaderService:
             self._cancel_locked(request_id)
         return {"ok": True}
 
-    def close_document(self):
+    def close_document(self, doc_id=None):
         with self._lock:
-            for job in self._jobs.values():
-                job.cancelled.set()
-            self._document = None
-            self._cache.clear()
-            self._cache_characters = 0
+            if doc_id is None:
+                self._documents.clear()
+            else:
+                removed = self._documents.pop(doc_id, None)
+                if removed is not self._document:
+                    return {"ok": True}
+            self._set_active_locked(None)
         self._retire_idle_worker()
         return {"ok": True}
 
@@ -546,6 +591,7 @@ class ReaderService:
                 return
             self._closed = True
             self._document = None
+            self._documents.clear()
             self._cache.clear()
             self._cache_characters = 0
             jobs = list(self._jobs.values())

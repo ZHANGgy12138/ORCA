@@ -31,4 +31,4 @@ write_inventory(root / 'build' / 'bundled-module-manifest.json', inventory)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='ORCA', debug=False, bootloader_ignore_signals=False,
     strip=False, upx=False, console=False, disable_windowed_traceback=False, icon=str(root / 'app.ico'), version=str(root / 'version_info.txt'))
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='ORCA-0.9.1')
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name='ORCA-0.10.1')

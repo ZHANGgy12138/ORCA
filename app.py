@@ -14,7 +14,7 @@ import threading
 import time
 
 APP_STARTED = time.perf_counter()
-VERSION = "0.9.1"
+VERSION = "0.10.1"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 PORTABLE_ROOT = Path(sys.executable).parent if getattr(sys, "frozen", False) else ROOT
 DATA = Path(os.environ.get("PDFMT_DATA_DIR") or Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "ORCA")
@@ -88,8 +88,16 @@ class WindowBridge:
         selected = self._api.window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False, file_types=("PDF 文档 (*.pdf)",))
         return self._reader.open_file(selected[0]) if selected else {"ok": False, "cancelled": True}
 
-    def reader_close_document(self):
-        return self._reader.close_document()
+    def reader_pick_files(self):
+        import webview
+        selected = self._api.window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=("PDF 文档 (*.pdf)",))
+        return self._reader.add_files(selected) if selected else {"ok": False, "cancelled": True}
+
+    def reader_activate_document(self, doc_id):
+        return self._reader.activate_document(doc_id)
+
+    def reader_close_document(self, doc_id=None):
+        return self._reader.close_document(doc_id)
 
     def reader_translate(self, payload):
         return self._reader.translate(payload)
@@ -312,8 +320,9 @@ def run_application(instance=None):
             logging.exception("Desktop self-check failed")
             report_path.write_text(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False, indent=2), encoding="utf-8")
             return 1
+    from window_chrome import MAIN_MINIMUM, MAIN_SIZE, WindowChrome, enable_monitor_dpi
+    enable_monitor_dpi()
     import webview
-    from window_chrome import WindowChrome
     from startup_service import StartupService
     attempts = [0]
     def create_api(root, portable_root, data, version):
@@ -336,9 +345,9 @@ def run_application(instance=None):
     # Native dragging replaces pywebview's JavaScript coordinate movement.
     webview.settings["DRAG_REGION_SELECTOR"] = ".orca-unused-drag-region"
     startup_url = str(ROOT / "ui" / "index.html") + "#theme=" + theme
-    window = webview.create_window("ORCA · PDF 文档翻译", startup_url, js_api=bridge, width=1180, height=850, min_size=(980, 720), background_color="#111111" if theme == "dark" else "#f6f6f6", text_select=True, frameless=True, easy_drag=False, resizable=True, shadow=True)
+    window = webview.create_window("ORCA · PDF 文档翻译", startup_url, js_api=bridge, width=MAIN_SIZE[0], height=MAIN_SIZE[1], min_size=MAIN_MINIMUM, background_color="#111111" if theme == "dark" else "#f6f6f6", text_select=True, frameless=True, easy_drag=False, resizable=True, shadow=True)
     api.window = window
-    chrome = WindowChrome(window, theme)
+    chrome = WindowChrome(window, theme, DATA / 'window-placement.json')
     bridge._chrome = chrome
     window.events.before_show += chrome.install
     activation_count = [0]
@@ -478,6 +487,16 @@ def run_application(instance=None):
                     api.select_file(os.environ["PDFMT_TEST_INPUT"])
                 time.sleep(1)
                 original_theme = window.evaluate_js("document.documentElement.dataset.theme")
+                original_palette = window.evaluate_js("document.documentElement.dataset.palette")
+                new_palette = "mono" if original_palette == "graphite" else "graphite"
+                window.evaluate_js("document.getElementById('palette-toggle').click()")
+                assert window.evaluate_js("!document.getElementById('palette-options').hidden")
+                window.evaluate_js(f"document.querySelector('#palette-options input[value={new_palette}]').click()")
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline and api.get_bootstrap()["preferences"].get("palette") != new_palette:
+                    time.sleep(.1)
+                assert api.get_bootstrap()["preferences"]["palette"] == new_palette
+                assert window.evaluate_js("document.getElementById('palette-options').hidden")
                 window.evaluate_js("document.getElementById('theme-toggle').click(); document.getElementById('settings-button').click(); document.getElementById('engine').value='openaicompatible'; document.getElementById('engine').dispatchEvent(new Event('change'))")
                 time.sleep(0.5)
                 window.evaluate_js("document.getElementById('setting-openai_compatible_model').value='orca-custom-test'; document.getElementById('setting-openai_compatible_model').dispatchEvent(new Event('input')); document.getElementById('setting-openai_compatible_api_key').value='orca-ui-test-secret'; document.getElementById('setting-openai_compatible_api_key').dispatchEvent(new Event('input'))")
@@ -520,6 +539,7 @@ def run_application(instance=None):
                        "此任务未开启自动保存。要保留续译进度，请先返回并点击“暂停并保存”。确定现在退出吗？")
             if not window.create_confirmation_dialog("翻译还在进行", message):
                 return False
+        chrome.save_main_placement()
         bridge._reader.close()
         api.close()
 
