@@ -1,4 +1,5 @@
 # ORCA
+**简体中文** | [English](README_EN.md)
 
 ORCA 是面向 Windows 的 PDF 翻译与阅读工具。你可以批量翻译论文或书籍，导出译文或双语对照 PDF，也可以在阅读时选中一段文字查看译文。ORCA 使用 PDFMathTranslate Next 2.9.0 和 BabelDOC 0.6.2 在本机解析和排版文档。
 
