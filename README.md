@@ -1,104 +1,109 @@
 # ORCA
-**简体中文** | [English](README_EN.md)
 
-ORCA 是面向 Windows 的 PDF 翻译与阅读工具。你可以批量翻译论文或书籍，导出译文或双语对照 PDF，也可以在阅读时选中一段文字查看译文。ORCA 使用 PDFMathTranslate Next 2.9.0 和 BabelDOC 0.6.2 在本机解析和排版文档。
+**English** | [简体中文](./README_zh-CN.md)
 
-## 下载和打开（Windows x64）
+ORCA is a PDF translation and reading tool for Windows. Translate papers or books in batches, export translated or bilingual PDFs, and select text while reading to see its translation. ORCA uses PDFMathTranslate Next 2.9.0 and BabelDOC 0.6.2 to parse and typeset documents on your computer.
 
-1. 打开本仓库的 **Releases**，在 0.10.1 的 **Assets** 中下载 **`ORCA-0.10.1-windows-x64.zip`**。便携包已内置 Python。
-2. 找到下载好的 ZIP 文件，**右键 → 全部解压缩**，等待解压完成。
-3. 从解压后的文件夹进入 **`ORCA`**，双击 **`ORCA.exe`**。程序和旁边的 **`_internal`** 文件夹需要放在一起。首次启动时，窗口会显示资源加载进度。
+## Download and launch (Windows x64)
 
-如果在 ZIP 预览窗口里双击程序，Windows 可能提示 `Failed to load Python DLL`。此时请按上面的步骤完整解压，再从解压目录启动。
+1. Download the Windows x64 portable ZIP from the **Assets** section of the release you want to use. The portable package includes Python. [ORCA releases](https://github.com/ZHANGgy12138/ORCA/releases)
+2. Find the downloaded ZIP, **right-click → Extract All**, and wait for extraction to finish.
+3. Open the extracted **`ORCA`** folder and double-click **`ORCA.exe`**. Keep the executable and its **`_internal`** folder together. The window shows resource-loading progress during startup.
 
-## 翻译第一份 PDF
+Launching the executable directly from a ZIP preview may cause Windows to display `Failed to load Python DLL`. Fully extract the archive as described above, then launch ORCA from the extracted folder.
 
-1. 点击“选择文件”，一次多选 PDF；可以继续追加，重复文件自动跳过。开始前可移除文件或清空队列。
-2. 选择原文、目标语言和翻译引擎。默认 Bing 免费引擎，需要联网；统一通过侧栏“引擎设置”更换。
-3. 点击“每份试译 5 页”先检查效果，或选择全文 / 指定页码后翻译整个队列。指定页码应用于每一份 PDF，会提前校验；输出可选译文、双语或两种都要。
-4. 文件按顺序逐份翻译。每份文档的所选 PDF 全部生成后，导出位置才会出现该文档的结果文件夹。单份失败会继续处理下一份，取消队列时保留已完成的结果。可在队列或最近任务中打开译文。
-5. 侧栏底部的太阳／月亮按钮切换亮暗模式，旁边的调色盘可选择经典黑白或石墨蓝。宽窗口同时展示队列和翻译选项，窄窗口可展开选项面板。拖动顶部移动窗口，双击或使用右上角按钮最大化/还原，支持边缘调整尺寸和最小化。最近任务重开后仍保留。
-6. 点击最小化左侧的悬浮窗按钮，切换为紧凑进度小窗；原翻译任务继续运行。小窗显示当前文件、已完成份数、总进度与阶段，可取消当前队列、切换置顶或返回主窗口。
-7. 返回主窗口会恢复进入前的大小、位置或最大化状态。悬浮窗的位置、尺寸和置顶选择在本次打开期间保留；重启仍进入主窗口。小窗的关闭按钮会退出软件，活动任务仍会提示确认。
+## Translate your first PDF
 
-长文档每 50 页分段处理。扫描版、复杂公式和学术术语的效果取决于原文质量与翻译引擎，重要内容请核对原文。试译后的“翻译全文”会提交一次全文任务，已有翻译缓存可能复用；这不是断点续译。
+The current interface uses Chinese labels. The instructions below include those labels so you can locate the controls.
 
-引擎面板提供 23 个服务入口，包括 Bing、Google、OpenAI、DeepSeek、Gemini、DeepL、Ollama、Xinference、Azure、腾讯云、阿里云百炼、通义翻译、魔搭、智谱、硅基流动等。自定义 OpenAI 兼容接口可填写自己的模型名称、接口地址及高级参数。需要外部命令行程序的 ClaudeCode / CLITranslator 不包含在便携版入口中。
+1. Click **“选择文件” (Select files)** to choose multiple PDFs. You can add more files, and duplicates are skipped automatically. Remove files or clear the queue before starting.
+2. Choose the source language, target language, and translation engine. The default is the free Bing engine, which requires an internet connection. Change engines through **“引擎设置” (Engine settings)** in the sidebar.
+3. Click **“每份试译 5 页” (Try the first 5 pages of each file)** to check the results, or translate the queue using the full document or a specified page range. A specified range applies to every PDF and is validated before translation. Export a translated PDF, a bilingual PDF, or both.
+4. Files are translated one at a time in queue order. A document's result folder appears in the output location after all requested PDFs for that document have been generated. If one file fails, ORCA proceeds to the next. Cancelling a queue preserves completed results. Open translations from the queue or **“最近任务” (Recent tasks)**.
+5. Use the sun or moon icon at the bottom of the sidebar to switch between light and dark mode. The palette icon lets you choose Classic Monochrome or Graphite Blue. The queue and translation options sit side by side in wide windows. In a narrow window, open the options panel to change settings. Drag the top of the window to move it, double-click it or use the upper-right controls to maximize or restore it, and resize the window from its edges. Minimizing is also supported. Recent tasks remain available after reopening ORCA.
+6. Click the floating-window button to the left of Minimize to switch to a compact progress window while translation continues. It shows the current file, completed file count, overall progress, and current stage. You can cancel the queue, toggle Always on top, or return to the main window.
+7. Returning to the main window restores its previous size, position, or maximized state. The floating window's position, size, and Always on top preference are retained during the current session. ORCA starts in the main window after a restart. Closing the floating window exits the application, with a confirmation prompt when a task is active.
 
-0.6.1 修复旧版动态引擎模块遗漏问题：构建直接扫描源码收集实际实现，并在缺少必要模块时停止。当前 23 个服务入口会按配置转换为 15 个实际适配模块，不能仅按入口名称寻找同名文件。发布自检逐一检查转换与独立子进程加载；DeepL、自定义兼容接口、智谱、魔搭和 Index 另用本机模拟服务检查请求和返回。这些检查证明组件与调用路径可用，不代表所有云端账号、模型权限或公共免费服务都已联网验证。
+Long documents are processed in parts of up to 50 pages. Results for scanned documents, complex formulas, and academic terminology depend on the source and the selected engine. Check important content against the original. Choosing **“翻译全文” (Translate the full document)** after a trial starts a full-document task. Existing translation caches may be reused, while saved-progress recovery uses the separate resume workflow.
 
-“测试连接”会向选中的服务发送一句简短文本，付费服务可能消耗少量额度，测试最多等待 30 秒。第三方服务是否可用取决于账号、网络和模型权限。API 密钥默认只保留在当前会话；可在引擎设置中勾选“在这台电脑上记住密钥”，点击“使用此引擎”后保存到 Windows 凭据管理器。密钥不写入普通偏好文件或历史记录。语言、主题、输出位置和非敏感模型参数会自动保存。程序不包含开发者密钥。
+The engine panel provides 23 service entries, including Bing, Google, OpenAI, DeepSeek, Gemini, DeepL, Ollama, Xinference, Azure, Tencent Cloud, Alibaba Cloud Model Studio, Tongyi Translation, ModelScope, Zhipu, and SiliconFlow. The custom OpenAI-compatible option accepts your model name, endpoint, and advanced parameters. ClaudeCode and CLITranslator, which require external command-line applications, are excluded from the portable interface.
 
-文档解析与排版在用户电脑运行，正文发送至所选翻译服务。模型和字体包含在便携包内；首次使用会复制到用户的应用数据目录。结果与日志默认保存在 `%LOCALAPPDATA%/ORCA`，也可以在软件内更改结果保存位置。
+Version 0.6.1 fixed missing dynamically loaded engine modules. The build scans source files to collect the actual implementations and stops if a required module is missing. The 23 service entries map to 15 adapter modules according to their configuration, so entry names do not necessarily correspond to module filenames. Release checks validate these mappings and loading in separate child processes. Local mock services also check requests and responses for DeepL, custom compatible endpoints, Zhipu, ModelScope, and Index. These checks cover components and call paths. Actual cloud account access, model permissions, and public free service availability require separate online verification.
 
-0.6.1 起整篇翻译缓存也使用 ORCA 应用数据目录下的 `cache/translation`，避免构建或工作进程触碰另一个安装环境的用户缓存。旧位置的缓存不会被删除或自动迁移；首次翻译可能需要重新请求原有内容。偏好、最近任务及已有 PDF 输出不受影响。
+**“测试连接” (Test connection)** sends a short sentence to the selected service and waits up to 30 seconds. Paid services may charge a small amount. Availability depends on the account, network, and model permissions. API keys are kept in the current session by default. To save a key, select **“在这台电脑上记住密钥” (Remember the key on this computer)** in engine settings, then click **“使用此引擎” (Use this engine)**. Saved keys are stored in Windows Credential Manager and excluded from ordinary preferences and task history. Language, theme, output location, and non-sensitive model settings are saved automatically. The application includes no developer API keys.
 
-独立窗口使用 Microsoft Edge WebView2。已安装该运行时的 Windows 电脑可直接打开。本版本未做代码签名；这是供测试的 0.10.1 版本，尚未覆盖不同电脑的兼容性测试。
+Document parsing and typesetting run on your computer. Text is sent to the selected translation service. The portable package includes the models and fonts, which are copied to the user's application data directory on first use. Results and logs are stored under `%LOCALAPPDATA%/ORCA` by default. You can change the output location in the application.
 
-## 暂停续译、表格和图片
+Since 0.6.1, full-document translation caches also use `cache/translation` under ORCA's application data directory, keeping build and worker processes separate from another installation's user cache. Caches in the old location are retained without automatic migration, so the first translation may need to request previously translated content again. Preferences, recent tasks, and existing PDF outputs remain available.
 
-翻译中可点击“暂停并保存”。等界面提示进度已保存后再关机。下次打开 ORCA，在“可继续的翻译”列表点击“继续翻译”。任务会按原引擎、语言、页码、模型和输出设置恢复。移动过的原 PDF 可以重新定位，恢复前会核对文件内容。会话密钥可能需重新填写。取消任务和删除恢复记录会放弃相应中间进度。
+The desktop window uses Microsoft Edge WebView2. Windows computers with this runtime installed can launch ORCA directly. Version 0.10.1 is an unsigned test release, and compatibility testing across different computers is still incomplete.
 
-每次新任务的“自动保存进度”默认关闭。开启后，已返回的译文会分批写入磁盘。意外关机时，最近一次写入之后的翻译可能需要重做。完整分段可复用，未完成分段可能重新解析、排版。只有新版创建的保存任务会出现在恢复列表。请保留应用数据目录与原 PDF。
+## Pause and resume, tables, and images
 
-有清晰矢量框线和可选文字的表格会按格提取文字、合并排版换行，保留段落和编号，再在格内排版。扫描表、无框表和复杂公式尚有局限。
+During translation, click **“暂停并保存” (Pause and save)**. Wait until the interface confirms that progress has been saved before shutting down. The next time you open ORCA, click **“继续翻译” (Continue translation)** in **“可继续的翻译” (Resumable translations)**. Recovery uses the original engine, languages, page range, model, and output settings. If the original PDF has moved, you can locate it again. Its contents are verified before resuming. You may need to re-enter a session-only API key. Cancelling a task or deleting its recovery record discards the corresponding intermediate progress.
 
-使用 Index 时，可勾选“翻译图片中的文字”。导出时识别所选页的嵌入式位图，发送至 B站，在有可识别文字时生成附译注的 PDF，附录列出原页码、图片序号、缩略图及译文。细小装饰图会跳过，纯矢量图可在阅读界面点击“框选图片翻译”手动选区。仅框选或启用上述选项时会提交图片。
+**“自动保存进度” (Automatically save progress)** is off by default for every new task. When enabled, returned translations are written to disk in batches. After an unexpected shutdown, work since the last save may need to be repeated. Completed parts can be reused, while unfinished parts may need to be parsed and typeset again. Only tasks saved by versions supporting recovery appear in the recovery list. Keep the application data directory and original PDFs.
 
-## Index-Translate 免费引擎
+For tables with clear vector borders and selectable text, ORCA extracts text by cell, joins layout-induced line breaks while preserving paragraphs and numbering, and typesets the translation inside each cell. Scanned tables, borderless tables, and complex formulas still have limitations.
 
-在侧栏“引擎设置”选择“Index-Translate · B站免费翻译”，点击“使用此引擎”即可，无需 API 密钥。使用 B站官方公开的 Index-Translate-35B-A3B 文本模型，支持阅读划词和整篇 PDF 的逐段翻译；文件在本机解析，需翻译的文字会发送至该服务。没有下载大型模型，也不需要本机显卡。
+When using Index, enable **“翻译图片中的文字” (Translate text in images)** to process embedded bitmap images on the selected pages. The images are sent to Bilibili. When readable text is found, ORCA adds an appendix to the output PDF with the original page number, image number, thumbnail, and translation. Small decorative images are skipped. For vector-only graphics, use **“框选图片翻译” (Select an image region to translate)** in the reader to select a region manually. Images are submitted only when you make a region selection or enable the image-translation option.
 
-适配器采用官方请求头和翻译提示词，关闭思考模式。长段按边界分段，公式和样式标记不得拆散；空响应、被截断输出或丢失标记会报错。若全文某段接口调用失败，本次不能作为完整译文成功交付。它不能保证所有术语、语义或复杂版面都完全正确，仍需核对原文。
+## Index-Translate free engine
 
-该接口目前免费、无需申请，属于实验性公共服务。维护者说明按 IP 限制每分钟 500 次请求、120,000 token，服务规则可能调整。ORCA 默认逐段、低并发调用，遇到限流不会绕过限制。详见官方项目 https://github.com/bilibili/Index-Translate 与维护者说明 https://github.com/bilibili/Index-Translate/issues/28 。
+In the sidebar's **“引擎设置” (Engine settings)**, select **“Index-Translate · B站免费翻译” (Index-Translate · Bilibili free translation)** and click **“使用此引擎” (Use this engine)**. An API key is not required. This integration uses Bilibili's publicly available Index-Translate-35B-A3B text model for selected-text translation and paragraph-by-paragraph PDF translation. Files are parsed locally, and text requiring translation is sent to the service. It requires neither a large local translation-model download nor a local GPU.
 
-## 阅读翻译
+The adapter uses the official request headers and translation prompt, with thinking mode disabled. Long passages are split at boundaries while keeping formula and styling markers intact. Empty responses, truncated outputs, and missing markers produce errors. If a paragraph request fails during full-document translation, the task cannot be delivered as a complete translation. Check terminology, meaning, and complex layouts against the original.
 
-侧栏选择“阅读翻译”，可以一次打开多份 PDF。左侧的已打开文档列表支持切换和关闭单份文件。同一会话内切换时恢复各文档的阅读位置和缩放，当前选区译文会清空。在右侧拖动原文与译文之间的横线可以调整两块区域的比例。译文标题旁的 A 图标可缩小或放大译文字号，ORCA 会在本机记住该偏好。滚动滚轮可连续阅读，按住 Ctrl 并滚动可围绕指针缩放 PDF。页码随滚动更新；上一页、下一页和页码输入也可用于快速定位。支持缩放和适合宽度，页面保留原始颜色。通常只渲染当前位置附近最多 5 页，活动选区所在页面额外保留，适合长文档。选中文字后，右侧自动显示所选服务返回的译文，可复制，也可关闭自动翻译后手动提交。翻译栏可收起或调整宽度，滚动、翻页与缩放保留已显示的译文。
+The endpoint is described as a free experimental public service that requires no registration. Its maintainer documents per-IP limits of 500 requests and 120,000 tokens per minute. Service rules may change. ORCA sends paragraph requests at low concurrency and respects rate limits. See the [official project](https://github.com/bilibili/Index-Translate) and the [maintainer's service notes](https://github.com/bilibili/Index-Translate/issues/28).
 
-在“选区译文”标题右侧选择阅读用的原文语言和目标语言。在阅读页打开侧栏“引擎设置”，可选择划词翻译使用的服务。调节阅读设置时，已启动的全文任务继续使用原先的配置。每次只发送选中文字，最长 6,000 个字符，超过时提示缩小选区，不会截断后悄悄提交。连续划选时取消旧请求，只显示最新选区结果；单次请求最多等待 30 秒。阅读翻译独立于整篇翻译队列，不生成新的 PDF。
+## Reading and selected-text translation
 
-打开文档时预热翻译工作进程（只初始化本机依赖，不发送文字或健康检查）。同一引擎配置下复用工作进程和连接；最近最多 64 项成功译文仅缓存在内存中，同一文本、语言和引擎配置再次划选时无需联网。更换/关闭文档或退出程序会清空这份缓存；取消正在进行的网络请求会结束对应进程，下次请求可能需要重新初始化。
+Select **“阅读翻译” (Reading translation)** in the sidebar to open one or more PDFs. Use the list on the left to switch between documents or close one. During the session, ORCA remembers each document’s reading position and zoom level and clears the selection and translation when you switch. Drag the horizontal divider in the right panel upward to give the translation more room. The two A buttons next to **“译文” (Translation)** adjust the translation font size. ORCA remembers that preference. Scroll to read, or hold **Ctrl** and scroll to zoom around the pointer. The displayed page number updates as you scroll, and the previous-page button, next-page button, and page-number field provide quick navigation. Zoom and Fit to width are supported, and pages retain their original colors. Typically, at most five pages near the current position are rendered, with pages containing the active selection retained as well. This helps with long documents.
 
-Bing 免费入口使用 Bing 翻译网页会话：首次访问网页获取临时会话参数，再向网页使用的翻译接口提交文字，读取返回译文。不需要用户 API 密钥；文档仍在本机阅读，但选中文字会发送至 Bing。读取时短期复用同一会话参数（ORCA 自定 120 秒期限，并非微软保证的有效期），减少重复访问网页；遇到正常认证/参数失效可刷新一次，限流会直接提示稍后重试。首次初始化、网络、服务限流和长文本分段仍会产生等待，不能保证即时返回，也不能仅凭接口推断微软使用的具体模型。整篇翻译仍使用原有上游处理流程。
+Select text to display the selected service's translation in the right panel. You can copy the translation or disable automatic translation and submit selections manually. The translation panel can be collapsed or resized. Scrolling, navigating between pages, and zooming preserve the displayed translation.
 
-PDF 阅读组件随软件提供，阅读文件无需联网；翻译是否需要联网取决于所选服务。扫描页缺少文字层时，可选择 Index 并框选区域识别和翻译；加密 PDF 需先解密。复杂双栏、公式和文字编码可能影响选区提取，请核对右侧原文。当前仅显示当前选区，不保存划词历史或批注。
+Choose the source and target languages beside **“选区译文” (Selection translation)**. To change the engine for selected text, open **“引擎设置” (Engine settings)** from the reader sidebar. An active full-document translation continues with the settings it started with. Each request sends only the selected text, up to 6,000 characters. Longer selections prompt you to select less text. When you make another selection, the previous request is cancelled and only the latest selection's result is shown. Each request waits up to 30 seconds. Reading translation runs independently of the full-document queue and displays its results in the panel rather than exporting a PDF.
 
-## 升级
+Opening a document prepares the translation worker by initializing local dependencies without sending text or health-check requests. The worker and connection are reused for the same engine configuration. Up to 64 recent successful translations are cached in memory, allowing an identical selection with the same language and engine settings to reuse its result without a network request. Opening another document, closing the document, or exiting ORCA clears this cache. Cancelling an active network request ends its worker process, so the next request may require initialization again.
 
-当前没有自动检测、下载或安装更新。升级时先结束任务并退出 ORCA，将新版便携 ZIP 完整解压到一个新文件夹，再运行新版的 `ORCA.exe`。不要只复制 EXE，也不要在运行中覆盖旧版文件。
+The free Bing entry uses a Bing Translator web session. It first retrieves temporary session parameters from the web page, then sends text to the translation endpoint used by that page and reads the response. No user API key is required. The PDF is read locally, while the selected text is sent to Bing. The reader briefly reuses session parameters to reduce repeated page requests. ORCA sets this reuse period to 120 seconds, which is its own policy rather than a Microsoft-guaranteed validity period. Authentication or parameter expiration can trigger one refresh. Rate limits prompt the user to try again later. Initialization, network conditions, rate limits, and splitting long passages can all introduce a delay. The endpoint alone does not establish which Microsoft model is used. Full-document translation continues to use the upstream processing workflow.
 
-偏好设置、最近任务和默认输出独立保存在 `%LOCALAPPDATA%/ORCA`，0.10.1 继续读取原来的数据；自选输出目录也不会随程序更换。未选择记住的 API 密钥仍需在新会话重新填写；已保存的密钥在同一台电脑、同一 Windows 用户下自动读取。确认新版正常后可自行清理旧的程序目录，保留文档和应用数据目录。
+The PDF viewer is bundled with ORCA, and opening a PDF requires no internet connection. Whether translation needs a connection depends on the selected service. For scanned pages without a text layer, select Index and draw a region to recognize and translate. Encrypted PDFs must be decrypted first. Complex columns, formulas, and text encoding can affect text extraction, so check the original text shown in the right panel. The reader shows the current selection and does not save selection history or annotations.
 
-新版本和更新说明可在本仓库的 **Releases** 中查看。
+## Updating
 
-## 源码、修改与许可
+Updates are currently manual. Finish your task and exit ORCA, fully extract the new portable ZIP into a new folder, then run the new `ORCA.exe`. Copy the complete package and replace versions only after the application has exited.
 
-本软件以 AGPL-3.0 发布，不提供任何担保；详见 `LICENSE`。便携包内的 `SOURCE.zip` 包含本版本源码及构建文件，`licenses` 记录依赖及字体许可。用户可获取、修改及按许可证再分发代码。
+Preferences, recent tasks, and the default output location are stored separately under `%LOCALAPPDATA%/ORCA`. Version 0.10.1 continues to read the existing data, and custom output folders remain available when replacing the application. Keys saved for the session only must be entered again. Keys stored in Windows Credential Manager are loaded automatically for the same Windows user on the same computer. Once the new version works correctly, you can remove the old application folder while retaining your documents and application data.
 
-0.7.1 使用用户确认的 markings-v7-final 虎鲸标志。标准矢量文件为 `ui/assets/orca-mark-v7.svg`，标题栏和悬浮窗直接读取它；`scripts/make_icon.py` 从同一来源生成 Windows 多尺寸 ICO。暗色界面与应用图标采用浅色底板，保留原稿的黑白花纹。
+Find new versions and release notes on this repository's **[Releases](https://github.com/ZHANGgy12138/ORCA/releases)** page.
 
-PDF 阅读使用 Mozilla PDF.js 6.5.438（Apache-2.0）。本地组件的来源、版本及校验值记录于 `ui/vendor/pdfjs/manifest.json`，许可保存在 `licenses/pdfjs`；必要文字层样式经作用域调整以适配 ORCA。
+## Source, modifications, and license
 
-保留上游作者贡献和版权：PDFMathTranslate Next 的 Byaidu、awwaawwa 及其他贡献者；BabelDOC 的 funstory.ai 及其贡献者。桌面界面、打包入口和兼容调整于 2026-11-16 至 2026-11-17 添加，软件名称为 ORCA。
+ORCA is released under AGPL-3.0 without any warranty. See [LICENSE](LICENSE). The portable package's `SOURCE.zip` contains the source and build files for this version. The `licenses` directory records dependency and font licenses. You may obtain, modify, and redistribute the code under the license terms.
 
-- 独立桌面窗口、文件选择、页码、进度、取消、结果打开和引擎切换。
-- 运行缓存与配置迁至独立应用数据目录。
-- Bing 长段落分段、超时与缓存标记，避免上游 1,000 字符截断。
-- 翻译完成后的子进程清理不再误报为翻译失败。
-- 固定 bitstring 4.x，保留兼容的依赖组合。
-- 保留 hyperscan 等组件的 DLL 子目录，修复独立翻译子进程的加载错误。
-- 子进程崩溃时及时报告错误，完成和取消后收尾，再允许启动新任务。
-- 黑白双主题、曲线虎鲸标志、集成标题栏和原生窗口控制。
-- 多文件选择、队列管理、顺序翻译、逐份输出和最近 20 个任务。
-- 恢复多引擎和自定义模型适配，腾讯 SDK 固定到 3.1.70 并使用显式凭据；Azure 支持自填区域。
+Version 0.7.1 uses the approved markings-v7-final orca logo. The canonical vector asset is `ui/assets/orca-mark-v7.svg`, which is used directly by the title bar and floating window. `scripts/make_icon.py` generates the Windows multi-size ICO from the same source. The dark interface and application icon use a light backing to preserve the original black-and-white markings.
 
-上游项目见 [PDFMathTranslate Next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next) 和 [BabelDOC](https://github.com/funstory-ai/BabelDOC)。
+PDF reading uses Mozilla PDF.js 6.5.438 under Apache-2.0. The bundled component's sources, version, and checksums are recorded in `ui/vendor/pdfjs/manifest.json`, with licenses in `licenses/pdfjs`. Required text-layer styles have been scoped to fit ORCA.
 
-## 从源码构建
+Upstream contributions and copyrights are retained for Byaidu, awwaawwa, and the other PDFMathTranslate Next contributors, and for funstory.ai and the BabelDOC contributors. The desktop interface, packaging entry point, and compatibility changes were added on November 16–17, 2026, under the application name ORCA.
 
-在 Windows x64 的 Python 3.12 虚拟环境中，从仓库根目录运行以下 PowerShell 命令。将 `PATH_TO_PUBLIC_BABELDOC_ASSETS` 替换为包含 `fonts`、`models`、`cmap` 和 `tiktoken` 四个子目录的路径。已解压的 0.10.1 便携包内也有这份资源，位于 `ORCA\_internal\resources\babeldoc`。
+- A standalone desktop window with file selection, page ranges, progress, cancellation, result opening, and engine switching.
+- Runtime caches and configuration moved into a separate application data directory.
+- Long-passage splitting, timeouts, and cache markers for Bing to avoid upstream truncation at 1,000 characters.
+- Child-process cleanup after successful translation corrected to prevent false failure reports.
+- bitstring pinned to 4.x with a compatible dependency set.
+- DLL subdirectories retained for hyperscan and other dependencies to fix loading in translation child processes.
+- Prompt error reporting for child-process crashes and cleanup after completion or cancellation before accepting a new task.
+- Black-and-white light and dark themes, the curved orca logo, an integrated title bar, and native window controls.
+- Multiple-file selection, queue management, sequential translation, separate document outputs, and the 20 most recent tasks.
+- Restored multi-engine and custom-model adapters. The Tencent SDK is pinned to 3.1.70 and uses explicit credentials. Azure supports a user-specified region.
+
+See the upstream projects [PDFMathTranslate Next](https://github.com/PDFMathTranslate-next/PDFMathTranslate-next) and [BabelDOC](https://github.com/funstory-ai/BabelDOC).
+
+## Build from source
+
+Use a Python 3.12 virtual environment on Windows x64 and run the following PowerShell commands from the repository root. Replace `PATH_TO_PUBLIC_BABELDOC_ASSETS` with a directory containing the `fonts`, `models`, `cmap`, and `tiktoken` subdirectories. These resources are also available in the extracted 0.10.1 portable package at `ORCA\_internal\resources\babeldoc`.
 
 ```powershell
 python -m pip install -r requirements-build.txt
@@ -109,10 +114,10 @@ python -m PyInstaller --noconfirm desktop.spec
 python scripts/package.py
 ```
 
-`vendor` 包含本次构建使用的引擎源码，构建前请把该目录加入 `PYTHONPATH`。源代码开发启动也使用同一目录：`$env:PYTHONPATH = "$PWD/vendor"; python app.py`。
+`vendor` contains the engine sources used for this build. Add it to `PYTHONPATH` before building. Use the same directory when launching from source with `$env:PYTHONPATH = "$PWD/vendor"; python app.py`.
 
-发布前运行 `ORCA.exe --engine-test`：逐一检查 23 个配置入口转换后的 15 个模块，在新子进程中加载依赖，并使用本机模拟服务检查五类连接/阅读请求。此项不需要云端密钥、不访问外网，报告写入测试应用数据目录。构建时的 `build/bundled-module-manifest.json` 用于确认必要源码模块均已收集。
+Before release, run `ORCA.exe --engine-test`. It checks the 15 adapter modules resolved from the 23 configuration entries, loads dependencies in fresh child processes, and uses local mock services to check five categories of connection and reading requests. This check uses no cloud keys or external network access and writes its report to the test application data directory. The build file `build/bundled-module-manifest.json` confirms that the required source modules were collected.
 
-`ORCA.exe --free-engine-test` 另行向 Bing、Google、硅基公共免费服务和 Index-Translate发送一次简短连接测试，每项最多等待 30 秒。这是联网测试，其结果可能因网络或服务限流变化。两项测试均建议设置独立 `PDFMT_DATA_DIR` 和 `PDFMT_REPORT`，不与日常数据混用。
+`ORCA.exe --free-engine-test` separately sends a short connection test to Bing, Google, SiliconFlow's public free service, and Index-Translate, allowing up to 30 seconds for each. This is an online test whose results can vary with network conditions and service limits. Set separate `PDFMT_DATA_DIR` and `PDFMT_REPORT` values for both tests to keep test data separate from normal use.
 
-测试入口：设置 `PDFMT_DATA_DIR` 为隔离测试目录，执行 `ORCA.exe --diagnostics`；若设置 `PDFMT_TEST_INPUT` 后执行 `--self-test`，会使用免费 Bing 引擎试译该 PDF 的第 1 页，生成可检查的诊断报告。该测试会向 Bing 发送所选页面正文。`--reader-test` 会打开该 PDF、选取第一页的一小段文字并调用 Bing，检查阅读界面、主题、翻页及悬浮窗返回。
+For diagnostics, set `PDFMT_DATA_DIR` to an isolated test directory and run `ORCA.exe --diagnostics`. Setting `PDFMT_TEST_INPUT` and running `--self-test` translates the first page of that PDF with the free Bing engine and produces a report for inspection. This test sends the selected page's text to Bing. `--reader-test` opens the PDF, selects a short passage on the first page, and calls Bing to check the reading interface, themes, page navigation, and return from the floating window.

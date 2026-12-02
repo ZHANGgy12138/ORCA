@@ -7,14 +7,18 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "dist" / "ORCA-0.10.1"
 RELEASE = ROOT / "release"
+READMES = ("README.md", "README_zh-CN.md", "README_EN.md")
 
 
 def main():
     if not (APP / "ORCA.exe").is_file():
         raise RuntimeError("Build the desktop executable first.")
+    for name in READMES:
+        if not (ROOT / name).is_file():
+            raise FileNotFoundError(f"Missing required release document: {ROOT / name}")
     RELEASE.mkdir(exist_ok=True)
     source = RELEASE / "ORCA-0.10.1-source.zip"
-    names = ["app.py", "resume_store.py", "image_translation.py", "startup_service.py", "single_instance.py", "window_chrome.py", "desktop_api.py", "reader_service.py", "reader_bing.py", "engine_registry.py", "credential_store.py", "engine_diagnostics.py", "preferences.py", "desktop_compat.py", "runtime_hook.py", "desktop.spec", "build.ps1", "version_info.txt", "app.ico", "README.md", "RELEASE_NOTES.md", "LICENSE", "requirements-build.txt", "vendor-changes.patch", "ui", "vendor", "scripts", "licenses"]
+    names = ["app.py", "resume_store.py", "image_translation.py", "startup_service.py", "single_instance.py", "window_chrome.py", "desktop_api.py", "reader_service.py", "reader_bing.py", "engine_registry.py", "credential_store.py", "engine_diagnostics.py", "preferences.py", "desktop_compat.py", "runtime_hook.py", "desktop.spec", "build.ps1", "version_info.txt", "app.ico", *READMES, "RELEASE_NOTES.md", "LICENSE", "requirements-build.txt", "vendor-changes.patch", "ui", "vendor", "scripts", "licenses"]
     with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for name in names:
             path = ROOT / name
@@ -22,7 +26,7 @@ def main():
             for item in paths:
                 if item.is_file() and "__pycache__" not in item.parts and item.suffix != ".pyc":
                     archive.write(item, item.relative_to(ROOT).as_posix())
-    for name in ("README.md", "RELEASE_NOTES.md", "LICENSE"):
+    for name in (*READMES, "RELEASE_NOTES.md", "LICENSE"):
         shutil.copy2(ROOT / name, APP / name)
     shutil.copytree(ROOT / "licenses", APP / "licenses", dirs_exist_ok=True)
     shutil.copy2(source, APP / "SOURCE.zip")
